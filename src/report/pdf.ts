@@ -6,11 +6,11 @@ import { PAYMENT_LABELS, type Category } from "@/domain/types";
 import { APP_NAME } from "@/lib/app";
 
 type Rgb = [number, number, number];
-const INK: Rgb = [29, 63, 114];
-const TEXT: Rgb = [20, 33, 58];
-const MUTED: Rgb = [70, 83, 112];
-const LINE: Rgb = [201, 209, 221];
-const SOFT: Rgb = [242, 244, 247];
+const INK: Rgb = [31, 77, 58];
+const TEXT: Rgb = [29, 42, 35];
+const MUTED: Rgb = [79, 92, 83];
+const LINE: Rgb = [221, 212, 192];
+const SOFT: Rgb = [247, 242, 230];
 
 const MARGIN = 16;
 const BOTTOM = 20;

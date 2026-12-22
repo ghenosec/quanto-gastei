@@ -2,14 +2,15 @@
 
 import { Check, Keyboard, LoaderCircle, Mic, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { showToast } from "@/hooks/use-toast";
+import { useEffect, useRef, useState } from "react";
+import type { MovementInput } from "@/domain/types";
 import { useAppData } from "@/hooks/use-app-data";
 import { useToday } from "@/hooks/use-browser";
-import type { MovementInput } from "@/domain/types";
+import { showToast } from "@/hooks/use-toast";
 import { savedMessage, saveNew } from "@/lib/save";
 import { interpretBest } from "@/voice/interpret";
-import { listen, VOICE_MESSAGES, type ListenSession, type VoiceProblem } from "@/voice/recognizer";
+import { voiceMessage } from "@/voice/messages";
+import { finishVoice, resetVoice, startVoice, useVoice, type VoiceState } from "@/voice/session";
 import { MovementForm, type MovementDraft } from "../movement-form";
 import { DataErrorNotice, Page } from "../page";
 import { Button, ButtonLink } from "../ui/button";
@@ -17,43 +18,29 @@ import { inputStyles } from "../ui/field";
 import { Notice } from "../ui/notice";
 import { VoiceReview } from "../voice-review";
 
-type Phase =
-  | { name: "starting" }
-  | { name: "listening"; partial: string }
-  | { name: "processing" }
-  | { name: "review"; transcripts: string[] }
-  | { name: "edit"; draft: MovementDraft }
-  | { name: "problem"; problem: VoiceProblem };
-
 export function VoiceScreen() {
   const router = useRouter();
   const today = useToday();
   const data = useAppData();
-  const [phase, setPhase] = useState<Phase>({ name: "starting" });
-  const session = useRef<ListenSession | null>(null);
+  const voice = useVoice();
+  const [typed, setTyped] = useState<string | null>(null);
+  const [draft, setDraft] = useState<MovementDraft | null>(null);
+  const mounted = useRef(false);
 
-  const start = useCallback(() => {
-    session.current?.cancel();
-    session.current = listen({
-      onListening: () => setPhase({ name: "listening", partial: "" }),
-      onPartial: (partial) => setPhase((now) => (now.name === "listening" ? { name: "listening", partial } : now)),
-      onDone: (transcripts) => setPhase({ name: "review", transcripts }),
-      onProblem: (problem) => setPhase({ name: "problem", problem }),
-    });
+  // Desliga o microfone ao sair. A espera evita desligar na remontagem do modo de desenvolvimento.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      window.setTimeout(() => {
+        if (!mounted.current) resetVoice();
+      }, 0);
+    };
   }, []);
 
-  // Quem tocou em "Falar despesa" já quer falar: começa a ouvir sem outro toque.
-  useEffect(() => {
-    const timer = window.setTimeout(start, 0);
-    return () => {
-      window.clearTimeout(timer);
-      session.current?.cancel();
-    };
-  }, [start]);
-
-  const restart = () => {
-    setPhase({ name: "starting" });
-    start();
+  const speak = () => {
+    setTyped(null);
+    startVoice();
   };
   const save = async (input: MovementInput) => {
     const movement = await saveNew(input);
@@ -62,17 +49,50 @@ export function VoiceScreen() {
   };
 
   if (data.status === "error") return <DataErrorNotice />;
+  const ready = data.status === "ready" && today !== "";
 
-  if (phase.name === "problem") {
-    const { title, help } = VOICE_MESSAGES[phase.problem];
+  if (draft && ready) {
+    return (
+      <Page title="Corrigir informações" back>
+        <MovementForm draft={draft} categories={data.categories} movements={data.movements} today={today} allowTypeChange onSave={save} />
+      </Page>
+    );
+  }
+
+  const transcripts = typed ? [typed] : voice.name === "heard" ? voice.transcripts : null;
+  if (transcripts && ready) {
+    const reading = interpretBest(transcripts, { today, categories: data.categories, history: data.movements });
+    return (
+      <Page title={reading.type === "expense" ? "Despesa identificada" : "Saque identificado"} back>
+        <VoiceReview
+          key={reading.transcript}
+          reading={reading}
+          categories={data.categories}
+          movements={data.movements}
+          today={today}
+          onSave={save}
+          onEdit={setDraft}
+        />
+        <Button variant="quiet" full onClick={speak}>
+          <RotateCcw aria-hidden />
+          Falar de novo
+        </Button>
+      </Page>
+    );
+  }
+
+  if (voice.name === "problem") {
+    const { title, help } = voiceMessage(voice.problem, voice.apple);
+    const canRetry = voice.problem !== "unsupported" && voice.problem !== "insecure";
     return (
       <Page title="Falar despesa" back>
         <Notice tone="warning" title={title}>
           <p>{help}</p>
         </Notice>
-        <div className="space-y-3">
-          {phase.problem !== "unsupported" && (
-            <Button variant="primary" size="large" full onClick={restart}>
+        <KeyboardDictation apple={voice.apple} onSubmit={setTyped} />
+        <div className="space-y-3 border-t border-line pt-6">
+          {canRetry && (
+            <Button size="large" full onClick={speak}>
               <Mic aria-hidden />
               Tentar de novo
             </Button>
@@ -81,83 +101,58 @@ export function VoiceScreen() {
             <Keyboard aria-hidden />
             Digitar despesa
           </ButtonLink>
+          <p className="text-center text-small text-ink-soft">Código: {voice.detail}</p>
         </div>
-        <TypedPhrase onSubmit={(text) => setPhase({ name: "review", transcripts: [text] })} />
       </Page>
     );
   }
 
-  if (data.status === "ready" && today) {
-    if (phase.name === "review") {
-      const reading = interpretBest(phase.transcripts, { today, categories: data.categories, history: data.movements });
-      return (
-        <Page title={reading.type === "expense" ? "Despesa identificada" : "Saque identificado"} back>
-          <VoiceReview
-            key={reading.transcript}
-            reading={reading}
-            categories={data.categories}
-            movements={data.movements}
-            today={today}
-            onSave={save}
-            onEdit={(draft) => setPhase({ name: "edit", draft })}
-          />
-          <Button variant="quiet" full onClick={restart}>
-            <RotateCcw aria-hidden />
-            Falar de novo
-          </Button>
-        </Page>
-      );
-    }
-    if (phase.name === "edit") {
-      return (
-        <Page title="Corrigir informações" back>
-          <MovementForm draft={phase.draft} categories={data.categories} movements={data.movements} today={today} allowTypeChange onSave={save} />
-        </Page>
-      );
-    }
-  }
-
   return (
     <Page title="Falar despesa" back>
-      <Listening phase={phase} onFinish={() => {
-        setPhase({ name: "processing" });
-        session.current?.finish();
-      }} />
+      <Listening voice={voice} onStart={speak} />
     </Page>
   );
 }
 
-function Listening({ phase, onFinish }: { phase: Phase; onFinish: () => void }) {
-  const listening = phase.name === "listening";
-  const status = listening ? "Pode falar, estou ouvindo." : phase.name === "starting" ? "Preparando o microfone…" : "Entendendo o que você falou…";
+const STATUS: Record<Exclude<VoiceState["name"], "problem">, string> = {
+  ready: "Pronto para ouvir",
+  starting: "Preparando o microfone…",
+  listening: "Pode falar, estou ouvindo.",
+  processing: "Entendendo o que você falou…",
+  heard: "Entendendo o que você falou…",
+};
+
+function Listening({ voice, onStart }: { voice: Exclude<VoiceState, { name: "problem" }>; onStart: () => void }) {
+  const listening = voice.name === "listening";
+  const working = voice.name === "processing" || voice.name === "heard";
   return (
     <div className="flex flex-col items-center gap-8 pt-4 text-center">
       <div className="relative grid size-40 place-items-center">
         {listening && <span aria-hidden className="absolute inset-0 animate-listening rounded-full bg-brand" />}
         <span className="relative grid size-40 place-items-center rounded-full bg-brand text-on-brand">
-          {phase.name === "starting" || listening ? (
-            <Mic aria-hidden className="size-16" />
-          ) : (
-            <LoaderCircle aria-hidden className="size-16 animate-spin" />
-          )}
+          {working ? <LoaderCircle aria-hidden className="size-16 animate-spin" /> : <Mic aria-hidden className="size-16" />}
         </span>
       </div>
       <p role="status" className="text-title font-bold">
-        {status}
+        {STATUS[voice.name]}
       </p>
-      {phase.name === "starting" && <p>Se o celular perguntar, toque em Permitir.</p>}
-      {listening &&
-        (phase.partial ? (
-          <p className="text-lead">“{phase.partial}”</p>
-        ) : (
-          <p className="text-lead text-ink-soft">
-            Diga o valor, com o que foi e como pagou.
-            <br />
-            Por exemplo: “Gastei 50 reais no mercado no PIX”.
-          </p>
-        ))}
+      {voice.name === "starting" && <p>Se o celular perguntar, toque em Permitir.</p>}
+      {listening && voice.partial && <p className="text-lead">“{voice.partial}”</p>}
+      {(voice.name === "ready" || (listening && !voice.partial)) && (
+        <p className="text-lead text-ink-soft">
+          Diga o valor, com o que foi e como pagou.
+          <br />
+          Por exemplo: “Gastei 50 reais no mercado no PIX”.
+        </p>
+      )}
+      {voice.name === "ready" && (
+        <Button variant="primary" size="large" full onClick={onStart}>
+          <Mic aria-hidden />
+          Tocar para falar
+        </Button>
+      )}
       {listening && (
-        <Button variant="primary" size="large" full onClick={onFinish}>
+        <Button variant="primary" size="large" full onClick={finishVoice}>
           <Check aria-hidden />
           Terminei de falar
         </Button>
@@ -170,36 +165,44 @@ function Listening({ phase, onFinish }: { phase: Phase; onFinish: () => void }) 
   );
 }
 
-/** Mesma leitura da fala, para quem usa o microfone do teclado ou prefere escrever. */
-function TypedPhrase({ onSubmit }: { onSubmit: (text: string) => void }) {
+/** O ditado do teclado funciona em qualquer iPhone e Android, com o aplicativo instalado ou não. */
+function KeyboardDictation({ apple, onSubmit }: { apple: boolean; onSubmit: (text: string) => void }) {
   const [text, setText] = useState("");
   return (
     <form
-      className="space-y-3 border-t border-line pt-6"
+      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (text.trim()) onSubmit(text.trim());
       }}
     >
-      <label htmlFor="frase" className="block text-lead font-bold">
-        Ou escreva a frase
+      <h2 className="text-lead">Fale pelo teclado</h2>
+      <ol className="list-decimal space-y-1 pl-6">
+        <li>Toque no campo abaixo.</li>
+        <li>
+          Toque no microfone <Mic aria-label="ícone de microfone" className="inline size-5" /> do teclado{apple ? ", no canto de baixo" : ""}.
+        </li>
+        <li>Fale e toque em Usar esta frase.</li>
+      </ol>
+      <label htmlFor="frase" className="sr-only">
+        Frase da despesa
       </label>
       <textarea
         id="frase"
-        rows={2}
+        rows={3}
         maxLength={300}
         value={text}
         onChange={(event) => setText(event.target.value)}
         placeholder="Gastei 50 reais no mercado no PIX"
-        aria-describedby="frase-dica"
         className={inputStyles}
       />
-      <p id="frase-dica" className="text-small text-ink-soft">
-        Se o teclado tiver um microfone, você pode tocar nele e falar.
-      </p>
-      <Button type="submit" full disabled={!text.trim()}>
+      <Button type="submit" variant="primary" size="large" full disabled={!text.trim()}>
+        <Check aria-hidden />
         Usar esta frase
       </Button>
+      {apple && (
+        <p className="text-small text-ink-soft">O teclado não mostra o microfone? Abra os Ajustes do iPhone, entre em Geral, Teclado, e ligue o Ditado.</p>
+      )}
     </form>
   );
 }

@@ -2,60 +2,64 @@
 
 /*
  * Design tokens do Quanto Gastei. Os componentes só usam os nomes daqui.
- * O amarelo-ipê (accent) tem um único significado: adicionar ou salvar.
+ * O terracota (accent) tem um único significado: adicionar ou salvar.
  */
 :root {
-  --bg: #f2f4f7;
-  --surface: #ffffff;
-  --surface-soft: #e8ecf2;
-  --ink: #14213a;
-  --ink-soft: #465370;
-  --line: #ccd4df;
-  --line-strong: #76839a;
-  --brand: #1d3f72;
-  --brand-hover: #17335d;
-  --brand-text: #1d3f72;
+  --bg: #f7f2e6;
+  --surface: #fffdf8;
+  --surface-soft: #ece5d4;
+  --ink: #1d2a23;
+  --ink-soft: #4f5c53;
+  --line: #ddd4c0;
+  --line-strong: #7d8276;
+  --brand: #1f4d3a;
+  --brand-hover: #173b2c;
+  --brand-text: #1f4d3a;
   --on-brand: #ffffff;
-  --on-brand-soft: #d5e0f0;
-  --accent: #f2b632;
-  --accent-hover: #e5a718;
-  --on-accent: #14213a;
-  --success: #17633f;
-  --success-soft: #e0f1e8;
-  --danger: #a4261d;
-  --danger-hover: #861d15;
+  --on-brand-soft: #d6e5db;
+  --accent: #b04e2b;
+  --accent-hover: #934021;
+  --on-accent: #ffffff;
+  --success: #22603f;
+  --success-soft: #e0eedd;
+  --danger: #96182f;
+  --danger-hover: #7a1025;
   --on-danger: #ffffff;
-  --danger-soft: #fbe9e7;
-  --warning: #6b4800;
-  --warning-soft: #fdf0cd;
-  --focus: #1d3f72;
-  --shadow-raised: 0 1px 2px rgb(20 33 58 / 0.06), 0 6px 18px -8px rgb(20 33 58 / 0.18);
+  --danger-soft: #f8e3e3;
+  --warning: #664700;
+  --warning-soft: #fae8b9;
+  --focus: #1f4d3a;
+  --logo-tail: #e59a77;
+  --shadow-raised: 0 1px 2px rgb(29 42 35 / 0.06), 0 6px 18px -8px rgb(29 42 35 / 0.18);
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #0e1726;
-  --surface: #182438;
-  --surface-soft: #22314a;
-  --ink: #f1f4f9;
-  --ink-soft: #b4c0d4;
-  --line: #31415c;
-  --line-strong: #8391aa;
-  --brand: #234a83;
-  --brand-hover: #2c5a9c;
-  --brand-text: #a9c8f5;
+  --bg: #101a15;
+  --surface: #1a2821;
+  --surface-soft: #26382f;
+  --ink: #f5f0e4;
+  --ink-soft: #bcc7bd;
+  --line: #35493e;
+  --line-strong: #869a8d;
+  --brand: #2a644b;
+  --brand-hover: #347a5c;
+  --brand-text: #a5d6bb;
   --on-brand: #ffffff;
-  --on-brand-soft: #cfdcf0;
-  --success: #8fdcb4;
-  --success-soft: #16382a;
-  --danger: #ff9d92;
-  --danger-hover: #ffb5ad;
-  --on-danger: #3a0905;
-  --danger-soft: #44201f;
+  --on-brand-soft: #d3e6da;
+  --success: #9adcb5;
+  --success-soft: #1c3f2d;
+  --danger: #ffa0a6;
+  --danger-hover: #ffb9bd;
+  --on-danger: #3d0610;
+  --danger-soft: #47202a;
   --warning: #f7d588;
   --warning-soft: #3d3112;
-  --focus: #f2b632;
+  --focus: #e59a77;
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3);
+  --accent: #e59a77;
+  --accent-hover: #efb094;
+  --on-accent: #2a130a;
   color-scheme: dark;
 }
 
@@ -171,14 +175,14 @@
     opacity: 1;
   }
   dialog::backdrop {
-    background: rgb(10 18 32 / 0.6);
+    background: rgb(12 22 16 / 0.6);
   }
 }
 
 @layer components {
   .on-brand :focus-visible,
   .on-brand:focus-visible {
-    outline-color: #fff;
+    outline-color: var(--on-brand);
   }
   .money {
     font-variant-numeric: tabular-nums;
@@ -188,13 +192,13 @@
 
   .select-arrow {
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314213a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2a23' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 1rem center;
     background-size: 1.4rem;
   }
   :root[data-theme="dark"] .select-arrow {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f1f4f9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f0e4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 
   /* Cores auxiliares das categorias. O nome sempre acompanha o ícone. */

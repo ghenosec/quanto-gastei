@@ -2,7 +2,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import sharp from "sharp";
 
-const BRAND = "#1d3f72";
+const BRAND = "#1f4d3a";
 const mark = await readFile(new URL("./icon.svg", import.meta.url));
 await mkdir("public/icons", { recursive: true });
 

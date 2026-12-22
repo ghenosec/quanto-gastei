@@ -7,6 +7,7 @@ import {
   type Movement,
   type MovementInput,
 } from "@/domain/types";
+import { createId } from "@/lib/id";
 import type { BackupFile } from "./backup";
 import { createDatabase, type AppDatabase } from "./db";
 
@@ -88,7 +89,7 @@ export function createRepository(db: AppDatabase) {
     },
 
     async add(input: MovementInput): Promise<Movement> {
-      const movement = build(input, crypto.randomUUID(), now());
+      const movement = build(input, createId(), now());
       await db.movements.add(movement);
       return movement;
     },
@@ -109,7 +110,7 @@ export function createRepository(db: AppDatabase) {
 
     async addCategory(name: string): Promise<Category> {
       const category = categorySchema.parse({
-        id: crypto.randomUUID(),
+        id: createId(),
         name: await checkCategoryName(name),
         icon: "tag",
         color: "slate",

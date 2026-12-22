@@ -34,6 +34,16 @@ Qualquer hospedagem de arquivos com HTTPS serve. Publique a pasta `out/`. HTTPS 
 2. Toque em **Instalar no celular**, na tela inicial do aplicativo. Se o botão não aparecer, abra o menu do Chrome (três pontos) e escolha **Instalar aplicativo** ou **Adicionar à tela inicial**.
 3. Abra pelo ícone novo e toque em **Falar despesa** uma vez, para permitir o microfone.
 
+## Instalar no iPhone
+
+1. Abra o endereço no Safari.
+2. Toque em **Compartilhar** e escolha **Adicionar à Tela de Início**.
+3. Abra pelo ícone novo e toque em **Falar despesa**. Se o iPhone perguntar, toque em **Permitir**.
+
+O iPhone pode recusar o microfone do aplicativo, principalmente quando ele está instalado. Nesse caso, a tela oferece o microfone do teclado, que preenche a mesma frase. Se ele não aparecer no teclado, ligue o **Ditado** em Ajustes, Geral, Teclado. O código no fim da tela mostra o motivo da recusa.
+
+O Safari e o ícone instalado podem guardar dados separados. Instale antes de começar a anotar.
+
 ## Organização
 
 | Pasta | Conteúdo |

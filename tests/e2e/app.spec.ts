@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { addExpense, addWithdrawal, mockSpeech } from "./helpers";
+import { addExpense, addWithdrawal, mockSpeech, openVoice } from "./helpers";
 
 test("cadastro manual: salva, soma, persiste, corrige e exclui", async ({ page }) => {
   await page.goto("/");
@@ -67,7 +67,7 @@ test("saque aparece no histórico e não entra no total", async ({ page }) => {
 });
 
 test("voz: entende, confirma e só então salva", async ({ page }) => {
-  await mockSpeech(page, { say: "gastei 500 reais no mercado com o cartão de crédito" });
+  await mockSpeech(page, { say: "gastei 500 reais no mercado com o cartão de crédito", lasts: 1500 });
   await page.goto("/");
   await page.getByRole("link", { name: "Falar despesa" }).click();
   await expect(page.getByText("Pode falar, estou ouvindo.")).toBeVisible();
@@ -83,7 +83,7 @@ test("voz: entende, confirma e só então salva", async ({ page }) => {
 
 test("voz: pergunta o que faltou e permite corrigir", async ({ page }) => {
   await mockSpeech(page, { say: "gastei 150 reais na farmácia" });
-  await page.goto("/falar/");
+  await openVoice(page);
   await page.getByRole("button", { name: "Confirmar e salvar" }).click();
   await expect(page.getByText("Escolha como você pagou.")).toBeVisible();
   await page.getByRole("button", { name: "Corrigir informações" }).click();
@@ -96,7 +96,7 @@ test("voz: pergunta o que faltou e permite corrigir", async ({ page }) => {
 
 test("voz: dois valores viram uma pergunta", async ({ page }) => {
   await mockSpeech(page, { say: "gastei 50 reais no mercado e 30 reais na farmácia no pix", hold: true });
-  await page.goto("/falar/");
+  await openVoice(page);
   await expect(page.getByText(/“gastei 50 reais/)).toBeVisible();
   await page.getByRole("button", { name: "Terminei de falar" }).click();
   await page.getByText("R$ 30,00").click();
@@ -106,7 +106,7 @@ test("voz: dois valores viram uma pergunta", async ({ page }) => {
 
 test("voz: saque falado não vira despesa", async ({ page }) => {
   await mockSpeech(page, { say: "saquei 200 reais do banco" });
-  await page.goto("/falar/");
+  await openVoice(page);
   await expect(page.getByRole("heading", { name: "Saque identificado" })).toBeVisible();
   await page.getByRole("button", { name: "Confirmar e salvar" }).click();
   await expect(page.getByText("Saque salvo: R$ 200,00")).toBeVisible();
@@ -117,11 +117,11 @@ for (const [error, title] of [
   ["not-allowed", "O microfone está bloqueado"],
   ["audio-capture", "Não encontrei o microfone"],
   ["no-speech", "Não ouvi nada"],
-  ["service-not-allowed", "Este navegador não entende a fala"],
+  ["service-not-allowed", "O microfone do aplicativo não funciona neste navegador"],
 ]) {
   test(`voz: erro ${error} oferece alternativa`, async ({ page }) => {
     await mockSpeech(page, { error });
-    await page.goto("/falar/");
+    await openVoice(page);
     await expect(page.getByText(title)).toBeVisible();
     await expect(page.getByRole("link", { name: "Digitar despesa" })).toBeVisible();
   });
@@ -129,11 +129,40 @@ for (const [error, title] of [
 
 test("sem voz no navegador, a frase escrita funciona", async ({ page }) => {
   await mockSpeech(page, { missing: true });
-  await page.goto("/falar/");
-  await page.getByLabel("Ou escreva a frase").fill("Paguei 100 reais numa peça agrícola no débito");
+  await openVoice(page);
+  await page.getByLabel("Frase da despesa").fill("Paguei 100 reais numa peça agrícola no débito");
   await page.getByRole("button", { name: "Usar esta frase" }).click();
   await page.getByRole("button", { name: "Confirmar e salvar" }).click();
   await expect(page.getByTestId("total-mes")).toHaveText("R$ 100,00");
+});
+
+test("iPhone: o microfone liga dentro do toque, das duas telas", async ({ page }) => {
+  await mockSpeech(page, { say: "gastei 20 reais na padaria no pix", tapOnly: true });
+  for (const path of ["/", "/adicionar/", "/falar/"]) {
+    await page.goto(path);
+    await page.getByRole(path === "/falar/" ? "button" : "link", { name: /^(Falar despesa|Tocar para falar)$/ }).click();
+    await expect(page.getByRole("heading", { name: "Despesa identificada" })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Falar de novo" }).click();
+  await expect(page.getByText("Pode falar, estou ouvindo.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Despesa identificada" })).toBeVisible();
+});
+
+test("iPhone: microfone que nunca responde leva ao ditado do teclado", async ({ page }) => {
+  await mockSpeech(page, { deaf: true });
+  await openVoice(page);
+  await expect(page.getByText("Pode falar, estou ouvindo.")).toBeVisible();
+  await expect(page.getByText("Não ouvi nada")).toBeVisible({ timeout: 12_000 });
+  await page.getByLabel("Frase da despesa").fill("Gastei 35 reais na farmácia no pix");
+  await page.getByRole("button", { name: "Usar esta frase" }).click();
+  await page.getByRole("button", { name: "Confirmar e salvar" }).click();
+  await expect(page.getByTestId("total-mes")).toHaveText("R$ 35,00");
+});
+
+test("iPhone: usa o texto ouvido mesmo sem o aviso de fim", async ({ page }) => {
+  await mockSpeech(page, { say: "gastei 20 reais na padaria no pix", noEnd: true });
+  await openVoice(page);
+  await expect(page.getByRole("heading", { name: "Despesa identificada" })).toBeVisible({ timeout: 8_000 });
 });
 
 test("relatório: PDF baixado confere com a tela", async ({ page }, info) => {
@@ -238,6 +267,7 @@ for (const theme of ["claro", "escuro"]) {
     for (const path of ["/", "/historico/", "/adicionar/", "/relatorios/", "/ajustes/", "/falar/", detail ?? ""]) {
       await page.goto(path);
       await expect(page.locator("h1")).toBeAttached();
+      if (path === "/falar/") await page.getByRole("button", { name: "Tocar para falar" }).click();
       if (path === "/falar/") await expect(page.getByText("Confira o valor")).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `rolagem lateral em ${path}`).toBeLessThanOrEqual(0);

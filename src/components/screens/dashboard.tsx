@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartNoAxesColumn, Download, Mic, Plus, ScrollText } from "lucide-react";
+import { ChartNoAxesColumn, Download, Plus, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { monthName } from "@/domain/dates";
 import { formatMoney } from "@/domain/money";
@@ -14,6 +14,7 @@ import { MovementList, MovementRow } from "../movement-row";
 import { DataErrorNotice } from "../page";
 import { Button, ButtonLink } from "../ui/button";
 import { Notice } from "../ui/notice";
+import { VoiceLink } from "../voice-link";
 
 const BACKUP_AFTER = 20;
 const BACKUP_DAYS = 30;
@@ -60,10 +61,7 @@ export function Dashboard() {
             <Plus aria-hidden strokeWidth={2.6} />
             Adicionar despesa
           </ButtonLink>
-          <ButtonLink href="/falar/" variant="primary" size="large" full>
-            <Mic aria-hidden />
-            Falar despesa
-          </ButtonLink>
+          <VoiceLink variant="primary" size="large" full />
           <div className="grid gap-3 min-[340px]:grid-cols-2">
             <ButtonLink href="/historico/" className="px-3!">
               <ScrollText aria-hidden className="text-brand-text" />

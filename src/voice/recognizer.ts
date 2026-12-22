@@ -39,41 +39,20 @@ declare global {
 
 export type VoiceProblem =
   | "unsupported"
+  | "insecure"
   | "permission"
   | "no-microphone"
   | "no-speech"
   | "offline"
   | "unavailable";
 
-export const VOICE_MESSAGES: Record<VoiceProblem, { title: string; help: string }> = {
-  unsupported: {
-    title: "Este navegador não entende a fala",
-    help: "Você pode escrever a frase abaixo ou digitar a despesa.",
-  },
-  permission: {
-    title: "O microfone está bloqueado",
-    help: "Toque em Tentar de novo e, se o celular perguntar, escolha Permitir. Se não perguntar, libere o microfone nas permissões do aplicativo.",
-  },
-  "no-microphone": {
-    title: "Não encontrei o microfone",
-    help: "Ele pode estar em uso por outro aplicativo ou ligação. Feche o outro aplicativo e tente de novo.",
-  },
-  "no-speech": {
-    title: "Não ouvi nada",
-    help: "Aproxime o celular da boca, toque em Tentar de novo e fale logo em seguida.",
-  },
-  offline: {
-    title: "A fala precisa de internet",
-    help: "O celular está sem conexão. Você pode digitar a despesa normalmente.",
-  },
-  unavailable: {
-    title: "A fala não funcionou agora",
-    help: "Tente de novo em alguns instantes ou digite a despesa.",
-  },
-};
-
 const START_TIMEOUT = 12_000;
 const MAX_LISTENING = 25_000;
+/** Sem nenhuma palavra neste tempo, o microfone não está ouvindo de verdade. */
+const FIRST_WORD_TIMEOUT = 9_000;
+/** Pausa depois da última palavra que encerra a fala, para navegadores que não avisam o fim. */
+const SILENCE_TIMEOUT = 3_000;
+const STOP_TIMEOUT = 2_500;
 
 export interface ListenHandlers {
   onListening(): void;
@@ -81,7 +60,8 @@ export interface ListenHandlers {
   onPartial(text: string): void;
   /** Alternativas de transcrição, da mais provável para a menos. */
   onDone(transcripts: string[]): void;
-  onProblem(problem: VoiceProblem): void;
+  /** `code` é o motivo original do navegador, para investigar falhas. */
+  onProblem(problem: VoiceProblem, code: string): void;
 }
 
 export interface ListenSession {
@@ -109,11 +89,20 @@ const toProblem = (error: string): VoiceProblem => {
   }
 };
 
+/**
+ * Precisa ser chamada dentro do próprio toque: o Safari só libera o microfone nesse
+ * instante. Também não confia no aviso de fim do navegador, porque versões do iOS
+ * começam a ouvir e nunca mais respondem (WebKit 321436).
+ */
 export function listen(handlers: ListenHandlers): ListenSession {
   const noop: ListenSession = { finish: () => {}, cancel: () => {} };
+  if (!window.isSecureContext) {
+    handlers.onProblem("insecure", "insecure-context");
+    return noop;
+  }
   const Recognizer = window.SpeechRecognition ?? window.webkitSpeechRecognition;
   if (!Recognizer) {
-    handlers.onProblem("unsupported");
+    handlers.onProblem("unsupported", "no-api");
     return noop;
   }
 
@@ -125,25 +114,37 @@ export function listen(handlers: ListenHandlers): ListenSession {
 
   let settled = false;
   let transcripts: string[] = [];
-  let problem: VoiceProblem | null = null;
-  let timer = 0;
+  let failure: { problem: VoiceProblem; code: string } | null = null;
+  let deadline = 0;
+  let quiet = 0;
 
   const settle = (report: () => void) => {
     if (settled) return;
     settled = true;
-    window.clearTimeout(timer);
+    window.clearTimeout(deadline);
+    window.clearTimeout(quiet);
     report();
   };
-  const finishWithText = () =>
+  const conclude = (code: string) =>
     settle(() => {
       if (transcripts.length > 0) handlers.onDone(transcripts);
-      else handlers.onProblem(problem ?? "no-speech");
+      else handlers.onProblem(failure?.problem ?? "no-speech", failure?.code ?? code);
     });
+  const stop = () => {
+    window.clearTimeout(deadline);
+    window.clearTimeout(quiet);
+    deadline = window.setTimeout(() => conclude("no-end"), STOP_TIMEOUT);
+    recognizer.stop();
+  };
 
   recognizer.onstart = () => {
     if (settled) return;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => recognizer.stop(), MAX_LISTENING);
+    window.clearTimeout(deadline);
+    deadline = window.setTimeout(stop, MAX_LISTENING);
+    quiet = window.setTimeout(() => {
+      settle(() => handlers.onProblem("no-speech", "deaf"));
+      recognizer.stop();
+    }, FIRST_WORD_TIMEOUT);
     handlers.onListening();
   };
   recognizer.onresult = (event) => {
@@ -162,29 +163,32 @@ export function listen(handlers: ListenHandlers): ListenSession {
         ? Array.from({ length: event.results[0].length }, (_, i) => event.results[0][i].transcript.trim())
         : [best];
     transcripts = alternatives.filter(Boolean);
-    if (best) handlers.onPartial(best);
+    if (!best) return;
+    handlers.onPartial(best);
+    window.clearTimeout(quiet);
+    quiet = window.setTimeout(stop, SILENCE_TIMEOUT);
   };
   recognizer.onerror = ({ error }) => {
-    problem = error === "network" && navigator.onLine ? "unavailable" : toProblem(error);
+    failure = { problem: error === "network" && navigator.onLine ? "unavailable" : toProblem(error), code: error };
   };
-  recognizer.onend = finishWithText;
+  recognizer.onend = () => conclude("end");
 
-  // Em alguns aparelhos (iPhone com o app instalado) o serviço nunca responde.
-  timer = window.setTimeout(() => {
-    settle(() => handlers.onProblem("unavailable"));
+  deadline = window.setTimeout(() => {
+    settle(() => handlers.onProblem("unavailable", "no-start"));
     recognizer.abort();
   }, START_TIMEOUT);
 
   try {
     recognizer.start();
-  } catch {
-    settle(() => handlers.onProblem("unavailable"));
+  } catch (error) {
+    settle(() => handlers.onProblem("unavailable", error instanceof Error ? error.name : "start-failed"));
     return noop;
   }
 
   return {
-    finish: () => recognizer.stop(),
+    finish: stop,
     cancel: () => {
+      if (settled) return;
       settle(() => {});
       recognizer.abort();
     },

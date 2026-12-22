@@ -17,11 +17,32 @@ export async function addWithdrawal(page: Page, amount: string) {
   await expect(page.getByText(/^Saque salvo/)).toBeVisible();
 }
 
-type Speech = { say?: string; error?: string; missing?: boolean; hold?: boolean };
+export async function openVoice(page: Page) {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Falar despesa" }).click();
+}
+
+type Speech = {
+  say?: string;
+  error?: string;
+  missing?: boolean;
+  /** Duração da fala em milissegundos. */
+  lasts?: number;
+  hold?: boolean;
+  /** Como o Safari: recusa o microfone fora do toque. */
+  tapOnly?: boolean;
+  /** Como no iOS 27: começa e nunca mais responde. */
+  deaf?: boolean;
+  /** Entrega o texto, mas nunca avisa que terminou. */
+  noEnd?: boolean;
+};
 
 /** Troca o reconhecedor do navegador por um que "ouve" a frase indicada. */
 export async function mockSpeech(page: Page, speech: Speech) {
   await page.addInitScript((config: Speech) => {
+    let inTap = false;
+    window.addEventListener("click", () => (inTap = true), true);
+    window.addEventListener("click", () => (inTap = false));
     class Fake {
       onstart?: () => void;
       onresult?: (event: unknown) => void;
@@ -29,6 +50,7 @@ export async function mockSpeech(page: Page, speech: Speech) {
       onend?: () => void;
       timer = 0;
       start() {
+        if (config.tapOnly && !inTap) config = { error: "not-allowed" };
         this.timer = window.setTimeout(() => {
           if (config.error) {
             this.onerror?.({ error: config.error });
@@ -36,15 +58,16 @@ export async function mockSpeech(page: Page, speech: Speech) {
             return;
           }
           this.onstart?.();
+          if (config.deaf) return;
           this.timer = window.setTimeout(() => {
             const result = Object.assign([{ transcript: config.say }], { isFinal: true });
             this.onresult?.({ results: [result] });
-            if (!config.hold) this.onend?.();
-          }, 150);
+            if (!config.hold && !config.noEnd) this.onend?.();
+          }, config.lasts ?? 150);
         }, 50);
       }
       stop() {
-        this.onend?.();
+        if (!config.deaf && !config.noEnd) this.onend?.();
       }
       abort() {
         window.clearTimeout(this.timer);

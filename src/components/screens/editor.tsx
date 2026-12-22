@@ -1,6 +1,5 @@
 "use client";
 
-import { Mic } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { MovementInput } from "@/domain/types";
 import { useAppData } from "@/hooks/use-app-data";
@@ -10,7 +9,7 @@ import { showToast } from "@/hooks/use-toast";
 import { getRepository } from "@/storage/repository";
 import { MovementForm } from "../movement-form";
 import { DataErrorNotice, LoadingNotice, Page, useGoBack } from "../page";
-import { ButtonLink } from "../ui/button";
+import { VoiceLink } from "../voice-link";
 import { MissingMovement } from "./detail";
 
 /** Cadastro novo ou, com ?id=, edição. */
@@ -57,10 +56,7 @@ export function EditorScreen() {
   };
   return (
     <Page title="Adicionar" back>
-      <ButtonLink href="/falar/" replace full>
-        <Mic aria-hidden className="text-brand-text" />
-        Falar despesa
-      </ButtonLink>
+      <VoiceLink replace full />
       <MovementForm
         draft={{ type: "expense", amountCents: null, description: "", categoryId: null, paymentMethod: null, date: today }}
         categories={data.categories}
