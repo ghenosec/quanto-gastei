@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens do Quanto Gastei. Os componentes só usam os nomes daqui.
+ * O amarelo-ipê (accent) tem um único significado: adicionar ou salvar.
+ */
+:root {
+  --bg: #f2f4f7;
+  --surface: #ffffff;
+  --surface-soft: #e8ecf2;
+  --ink: #14213a;
+  --ink-soft: #465370;
+  --line: #ccd4df;
+  --line-strong: #76839a;
+  --brand: #1d3f72;
+  --brand-hover: #17335d;
+  --brand-text: #1d3f72;
+  --on-brand: #ffffff;
+  --on-brand-soft: #d5e0f0;
+  --accent: #f2b632;
+  --accent-hover: #e5a718;
+  --on-accent: #14213a;
+  --success: #17633f;
+  --success-soft: #e0f1e8;
+  --danger: #a4261d;
+  --danger-hover: #861d15;
+  --on-danger: #ffffff;
+  --danger-soft: #fbe9e7;
+  --warning: #6b4800;
+  --warning-soft: #fdf0cd;
+  --focus: #1d3f72;
+  --shadow-raised: 0 1px 2px rgb(20 33 58 / 0.06), 0 6px 18px -8px rgb(20 33 58 / 0.18);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0e1726;
+  --surface: #182438;
+  --surface-soft: #22314a;
+  --ink: #f1f4f9;
+  --ink-soft: #b4c0d4;
+  --line: #31415c;
+  --line-strong: #8391aa;
+  --brand: #234a83;
+  --brand-hover: #2c5a9c;
+  --brand-text: #a9c8f5;
+  --on-brand: #ffffff;
+  --on-brand-soft: #cfdcf0;
+  --success: #8fdcb4;
+  --success-soft: #16382a;
+  --danger: #ff9d92;
+  --danger-hover: #ffb5ad;
+  --on-danger: #3a0905;
+  --danger-soft: #44201f;
+  --warning: #f7d588;
+  --warning-soft: #3d3112;
+  --focus: #f2b632;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-text: var(--brand-text);
+  --color-on-brand: var(--on-brand);
+  --color-on-brand-soft: var(--on-brand-soft);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-on-danger: var(--on-danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-focus: var(--focus);
+
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+
+  /* 1rem = 18px na configuração normal e acompanha a letra grande do celular. */
+  --spacing: 0.2222rem; /* 4px */
+  --text-*: initial;
+  --text-small: 0.8889rem; /* 16px, o menor texto do aplicativo */
+  --text-small--line-height: 1.45;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-lead: 1.1667rem; /* 21px */
+  --text-lead--line-height: 1.35;
+  --text-title: 1.5rem; /* 27px */
+  --text-title--line-height: 1.2;
+  --text-amount: 1.9rem; /* 34px */
+  --text-amount--line-height: 1.1;
+  --text-display: clamp(2.2rem, 12.5vw, 3.4rem);
+  --text-display--line-height: 1.05;
+
+  --radius-*: initial;
+  --radius-control: 0.7778rem; /* 14px */
+  --radius-panel: 1.2222rem; /* 22px */
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-raised: var(--shadow-raised);
+
+  --animate-listening: listening 1.8s ease-out infinite;
+  --animate-arrive: arrive 0.22s ease-out;
+}
+
+@keyframes listening {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    transform: translateY(-0.75rem);
+    opacity: 0;
+  }
+}
+
+@layer base {
+  html {
+    font-size: 112.5%;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-block: 6rem;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+    overflow-wrap: break-word;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    text-wrap: balance;
+  }
+  button,
+  select,
+  summary,
+  [role="button"] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  ::placeholder {
+    color: var(--ink-soft);
+    opacity: 1;
+  }
+  dialog::backdrop {
+    background: rgb(10 18 32 / 0.6);
+  }
+}
+
+@layer components {
+  .on-brand :focus-visible,
+  .on-brand:focus-visible {
+    outline-color: #fff;
+  }
+  .money {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .select-arrow {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314213a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 1.4rem;
+  }
+  :root[data-theme="dark"] .select-arrow {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f1f4f9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+
+  /* Cores auxiliares das categorias. O nome sempre acompanha o ícone. */
+  .category-chip {
+    --hue: #4a5a75;
+    background: color-mix(in oklab, var(--hue) 13%, var(--surface));
+    color: var(--hue);
+  }
+  :root[data-theme="dark"] .category-chip {
+    background: color-mix(in oklab, var(--hue) 38%, var(--surface));
+    color: color-mix(in oklab, var(--hue) 35%, white);
+  }
+  .category-chip[data-color="blue"] { --hue: #245ea8; }
+  .category-chip[data-color="orange"] { --hue: #a8500f; }
+  .category-chip[data-color="green"] { --hue: #2f6f3a; }
+  .category-chip[data-color="red"] { --hue: #a83a32; }
+  .category-chip[data-color="pink"] { --hue: #a13768; }
+  .category-chip[data-color="teal"] { --hue: #14706d; }
+  .category-chip[data-color="brown"] { --hue: #7d5532; }
+  .category-chip[data-color="violet"] { --hue: #6a4a9e; }
+  .category-chip[data-color="cyan"] { --hue: #1b6b88; }
+  .category-chip[data-color="gray"] { --hue: #5b6270; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
